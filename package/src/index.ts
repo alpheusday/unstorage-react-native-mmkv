@@ -42,7 +42,7 @@ const mmkvDriver = (options?: DriverOptions): Driver<DriverOptions, MMKV> => {
             const mmkv: MMKV = createMMKV({
                 compareBeforeSet: true,
                 ...opts,
-                id: opts?.id ?? "mmkv.default",
+                id: opts.id ?? "mmkv.default",
             });
 
             const activeListeners: Set<Listener> = new Set<Listener>();
@@ -62,20 +62,16 @@ const mmkvDriver = (options?: DriverOptions): Driver<DriverOptions, MMKV> => {
                 },
                 getItems(items?: GetItem[]): Item[] {
                     if (!items) {
-                        return mmkv.getAllKeys().map(
-                            (key: string): Item => ({
-                                key,
-                                value: mmkv.getString(key) ?? null,
-                            }),
-                        );
+                        return mmkv.getAllKeys().map((key: string): Item => ({
+                            key,
+                            value: mmkv.getString(key) ?? null,
+                        }));
                     }
 
-                    return items.map(
-                        (item: GetItem): Item => ({
-                            key: item.key,
-                            value: mmkv.getString(item.key) ?? null,
-                        }),
-                    );
+                    return items.map((item: GetItem): Item => ({
+                        key: item.key,
+                        value: mmkv.getString(item.key) ?? null,
+                    }));
                 },
                 getItemRaw(key: string): ArrayBuffer | null {
                     return mmkv.getBuffer(key) ?? null;
@@ -115,6 +111,7 @@ const mmkvDriver = (options?: DriverOptions): Driver<DriverOptions, MMKV> => {
                     }
 
                     mmkv.set(key, String(value));
+                    return void 0;
                 },
                 removeItem(key: string): void {
                     mmkv.remove(key);
@@ -122,12 +119,15 @@ const mmkvDriver = (options?: DriverOptions): Driver<DriverOptions, MMKV> => {
                 getMeta(_key: string): StorageMeta | null {
                     return null;
                 },
-                getKeys(base?: string, opts?: GetKeysOptions): string[] {
+                getKeys(
+                    base?: string,
+                    getKeysOptions?: GetKeysOptions,
+                ): string[] {
                     const keys: string[] = mmkv.getAllKeys();
 
                     let filtered: string[] = keys;
 
-                    if (base) {
+                    if (base !== void 0 && base !== "") {
                         const normalizedBase: string = normalizeBaseKey(base);
 
                         filtered = filtered.filter((key: string): boolean =>
@@ -135,16 +135,16 @@ const mmkvDriver = (options?: DriverOptions): Driver<DriverOptions, MMKV> => {
                         );
                     }
 
-                    if (opts?.maxDepth !== void 0) {
+                    if (getKeysOptions?.maxDepth !== void 0) {
                         filtered = filtered.filter((key: string): boolean =>
-                            filterKeyByDepth(key, opts.maxDepth),
+                            filterKeyByDepth(key, getKeysOptions.maxDepth),
                         );
                     }
 
                     return filtered;
                 },
                 clear(base?: string): void {
-                    if (!base) {
+                    if (base === void 0 || base === "") {
                         mmkv.clearAll();
                         return void 0;
                     }
@@ -160,6 +160,8 @@ const mmkvDriver = (options?: DriverOptions): Driver<DriverOptions, MMKV> => {
                     for (const key of keys) {
                         mmkv.remove(key);
                     }
+
+                    return void 0;
                 },
                 dispose(): void {
                     for (const listener of activeListeners) listener.remove();

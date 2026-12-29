@@ -3,28 +3,34 @@
     "version": "0.2.0",
     "description": "A React Native MMKV driver for unstorage",
     "keywords": [
-        "react-native-mmkv",
-        "react-native",
-        "mmkv",
         "driver",
-        "unstorage",
+        "javascript",
+        "js",
+        "mmkv",
+        "react-native",
+        "react-native-mmkv",
         "ts",
         "typescript",
-        "js",
-        "javascript"
+        "unstorage"
     ],
     "homepage": "https://github.com/alpheusday/unstorage-react-native-mmkv",
     "bugs": "https://github.com/alpheusday/unstorage-react-native-mmkv/issues",
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/alpheusday/unstorage-react-native-mmkv.git",
-        "directory": "package"
-    },
     "license": "MIT",
     "author": {
         "name": "Alpheus",
         "email": "contact@alphe.us"
     },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/alpheusday/unstorage-react-native-mmkv.git",
+        "directory": "package"
+    },
+    "files": [
+        "dist"
+    ],
+    "main": "./dist/index.js",
+    "module": "./dist/index.mjs",
+    "types": "./dist/index.d.ts",
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
@@ -33,12 +39,6 @@
         },
         "./package.json": "./package.json"
     },
-    "main": "./dist/index.js",
-    "module": "./dist/index.mjs",
-    "types": "./dist/index.d.ts",
-    "files": [
-        "dist"
-    ],
     "dependencies": {
         "ts-vista": "~0.2.3"
     },

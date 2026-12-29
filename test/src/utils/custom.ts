@@ -1,16 +1,23 @@
-import type { Driver, Storage } from "unstorage";
+import type { Driver, Storage, StorageValue } from "unstorage";
 
 import { createStorage, prefixStorage } from "unstorage";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-export interface CustomTestContext {
+type GetItems = NonNullable<Driver["getItems"]>;
+
+type GetItemsWithoutItems = (
+    items?: Parameters<GetItems>[0],
+    commonOptions?: Parameters<GetItems>[1],
+) => ReturnType<GetItems>;
+
+export type CustomTestContext = {
     storage: Storage;
     driver: Driver;
-}
+};
 
-export interface CustomTestOptions {
+export type CustomTestOptions = {
     driver: Driver | (() => Driver);
-}
+};
 
 export function testDriverCustom(opts: CustomTestOptions): void {
     const ctx = {} as CustomTestContext;
@@ -25,8 +32,8 @@ export function testDriverCustom(opts: CustomTestOptions): void {
     });
 
     afterAll(async () => {
-        await ctx.driver?.dispose?.();
-        await ctx.storage?.dispose?.();
+        await ctx.driver.dispose?.();
+        await ctx.storage.dispose();
     });
 
     afterEach(async () => {
@@ -150,12 +157,16 @@ export function testDriverCustom(opts: CustomTestOptions): void {
 
             // The driver's getItems() without items returns all key-value pairs.
             // Call the driver directly since the Storage API always passes items.
+            const getItems: GetItemsWithoutItems | undefined = ctx.driver
+                .getItems as GetItemsWithoutItems | undefined;
             const result: Array<{
                 key: string;
-                value: string | null;
-            }> = ctx.driver.getItems?.() ?? [];
+                value: StorageValue;
+            }> = (await getItems?.()) ?? [];
 
-            const sorted = result.sort((a, b) => a.key.localeCompare(b.key));
+            const sorted = result.toSorted((a, b) =>
+                a.key.localeCompare(b.key),
+            );
 
             const allA = sorted.find(
                 (item: { key: string }): boolean => item.key === "all:a",
@@ -182,7 +193,7 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             await ctx.storage.setItem("other:c", "val_c");
 
             // Call the driver's clear with a prefix directly
-            ctx.driver.clear?.("prefix");
+            void ctx.driver.clear?.("prefix", {});
 
             expect(await ctx.storage.getItem("prefix:a")).toBeNull();
             expect(await ctx.storage.getItem("prefix:b")).toBeNull();
@@ -194,7 +205,7 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             await ctx.storage.setItem("deep:a:y", "val_ay");
             await ctx.storage.setItem("deep:b", "val_b");
 
-            ctx.driver.clear?.("deep:a");
+            void ctx.driver.clear?.("deep:a", {});
 
             expect(await ctx.storage.getItem("deep:a:x")).toBeNull();
             expect(await ctx.storage.getItem("deep:a:y")).toBeNull();
@@ -209,14 +220,9 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             await ctx.storage.setItem("gkOther:c", "val_c");
 
             // Call the driver's getKeys with a prefix directly
-            const keys: string[] = ctx.driver.getKeys?.("gk") ?? [];
+            const keys: string[] = await ctx.driver.getKeys("gk", {});
 
-            expect(keys.sort()).toMatchObject(
-                [
-                    "gk:a",
-                    "gk:b",
-                ].sort(),
-            );
+            expect(keys.toSorted()).toMatchObject(["gk:a", "gk:b"].toSorted());
         });
 
         it("returns nested keys under the prefix", async () => {
@@ -224,13 +230,10 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             await ctx.storage.setItem("nested:a:c", "val_ac");
             await ctx.storage.setItem("nested:d", "val_d");
 
-            const keys: string[] = ctx.driver.getKeys?.("nested:a") ?? [];
+            const keys: string[] = await ctx.driver.getKeys("nested:a", {});
 
-            expect(keys.sort()).toMatchObject(
-                [
-                    "nested:a:b",
-                    "nested:a:c",
-                ].sort(),
+            expect(keys.toSorted()).toMatchObject(
+                ["nested:a:b", "nested:a:c"].toSorted(),
             );
         });
     });
@@ -241,23 +244,16 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             await ctx.storage.setItem("depth0:depth1_0", "data");
             await ctx.storage.setItem("depth0:depth1:depth2_0", "data");
 
-            const depth0: string[] =
-                ctx.driver.getKeys?.("", {
-                    maxDepth: 0,
-                }) ?? [];
-            const depth1: string[] =
-                ctx.driver.getKeys?.("", {
-                    maxDepth: 1,
-                }) ?? [];
+            const depth0: string[] = await ctx.driver.getKeys("", {
+                maxDepth: 0,
+            });
+            const depth1: string[] = await ctx.driver.getKeys("", {
+                maxDepth: 1,
+            });
 
-            expect(depth0).toMatchObject([
-                "depth0_0",
-            ]);
-            expect(depth1.sort()).toMatchObject(
-                [
-                    "depth0_0",
-                    "depth0:depth1_0",
-                ].sort(),
+            expect(depth0).toMatchObject(["depth0_0"]);
+            expect(depth1.toSorted()).toMatchObject(
+                ["depth0_0", "depth0:depth1_0"].toSorted(),
             );
         });
     });
@@ -275,14 +271,11 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             await ctx.storage.setItem("dispose:a", "val_a");
             await ctx.storage.setItem("dispose:b", "val_b");
 
-            ctx.driver.dispose?.();
+            void ctx.driver.dispose?.();
 
-            const keys: string[] = ctx.driver.getKeys?.() ?? [];
-            expect(keys.sort()).toMatchObject(
-                [
-                    "dispose:a",
-                    "dispose:b",
-                ].sort(),
+            const keys: string[] = await ctx.driver.getKeys("", {});
+            expect(keys.toSorted()).toMatchObject(
+                ["dispose:a", "dispose:b"].toSorted(),
             );
         });
 
@@ -292,16 +285,16 @@ export function testDriverCustom(opts: CustomTestOptions): void {
                 key: string;
             }> = [];
 
-            ctx.driver.watch?.((event: string, key: string): void => {
+            void ctx.driver.watch?.((event: string, key: string): void => {
                 events.push({
                     event,
                     key,
                 });
             });
 
-            ctx.driver.dispose?.();
+            void ctx.driver.dispose?.();
 
-            ctx.driver.setItem?.("dispose:after", "value");
+            void ctx.driver.setItem?.("dispose:after", "value", {});
 
             expect(events.length).toBe(0);
         });
@@ -311,13 +304,14 @@ export function testDriverCustom(opts: CustomTestOptions): void {
         it("returns null for existing key", async () => {
             await ctx.storage.setItem("meta:a", "val_a");
 
-            const meta: unknown = ctx.driver.getMeta?.("meta:a") ?? null;
+            const meta: unknown = ctx.driver.getMeta?.("meta:a", {}) ?? null;
 
             expect(meta).toBeNull();
         });
 
         it("returns null for non-existent key", () => {
-            const meta: unknown = ctx.driver.getMeta?.("nonexistent") ?? null;
+            const meta: unknown =
+                ctx.driver.getMeta?.("nonexistent", {}) ?? null;
 
             expect(meta).toBeNull();
         });

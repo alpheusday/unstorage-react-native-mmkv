@@ -7,16 +7,16 @@ import type { Driver, Storage } from "unstorage";
 import { createStorage, restoreSnapshot } from "unstorage";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 
-export interface TestContext {
+export type TestContext = {
     storage: Storage;
     driver: Driver;
-}
+};
 
-export interface TestOptions {
+export type TestOptions = {
     driver: Driver | (() => Driver);
     noKeysSupport?: boolean;
     additionalTests?: (ctx: TestContext) => void;
-}
+};
 
 export function testDriver(opts: TestOptions): void {
     const ctx = {} as TestContext;
@@ -31,8 +31,8 @@ export function testDriver(opts: TestOptions): void {
     });
 
     afterAll(async () => {
-        await ctx.driver?.dispose?.();
-        await ctx.storage?.dispose?.();
+        await ctx.driver.dispose?.();
+        await ctx.storage.dispose();
     });
 
     afterEach(async () => {
@@ -66,20 +66,12 @@ export function testDriver(opts: TestOptions): void {
         await ctx.storage.setItem("s1:a", "test_data");
         await ctx.storage.setItem("s2:a", "test_data");
         await ctx.storage.setItem("s3:a?q=1", "test_data");
-        expect(await ctx.storage.getKeys().then((k) => k.sort())).toMatchObject(
-            [
-                "s1:a",
-                "s2:a",
-                "s3:a",
-            ].sort(),
-        );
         expect(
-            await ctx.storage.getKeys("s1").then((k) => k.sort()),
-        ).toMatchObject(
-            [
-                "s1:a",
-            ].sort(),
-        );
+            await ctx.storage.getKeys().then((k) => k.toSorted()),
+        ).toMatchObject(["s1:a", "s2:a", "s3:a"].toSorted());
+        expect(
+            await ctx.storage.getKeys("s1").then((k) => k.toSorted()),
+        ).toMatchObject(["s1:a"].toSorted());
     });
 
     it.skipIf(opts.noKeysSupport)("getKeys with depth", async () => {
@@ -89,29 +81,23 @@ export function testDriver(opts: TestOptions): void {
         await ctx.storage.setItem("depth0:depth1_0", "test_data");
         await ctx.storage.setItem("depth0:depth1_1", "test_data");
         expect(
-            await ctx.storage.getKeys(undefined, {
+            await ctx.storage.getKeys(void 0, {
                 maxDepth: 0,
             }),
-        ).toMatchObject([
-            "depth0_0",
-        ]);
+        ).toMatchObject(["depth0_0"]);
         expect(
             (
-                await ctx.storage.getKeys(undefined, {
+                await ctx.storage.getKeys(void 0, {
                     maxDepth: 1,
                 })
-            ).sort(),
-        ).toMatchObject([
-            "depth0:depth1_0",
-            "depth0:depth1_1",
-            "depth0_0",
-        ]);
+            ).toSorted(),
+        ).toMatchObject(["depth0:depth1_0", "depth0:depth1_1", "depth0_0"]);
         expect(
             (
-                await ctx.storage.getKeys(undefined, {
+                await ctx.storage.getKeys(void 0, {
                     maxDepth: 2,
                 })
-            ).sort(),
+            ).toSorted(),
         ).toMatchObject([
             "depth0:depth1:depth2_0",
             "depth0:depth1:depth2_1",
@@ -137,7 +123,7 @@ export function testDriver(opts: TestOptions): void {
 
     it("serialize (lossy object with toJSON())", async () => {
         class Test1 {
-            toJSON() {
+            public toJSON() {
                 return "SERIALIZED";
             }
         }
@@ -146,7 +132,7 @@ export function testDriver(opts: TestOptions): void {
             "SERIALIZED",
         );
         class Test2 {
-            toJSON() {
+            public toJSON() {
                 return {
                     serializedObj: "works",
                 };
@@ -168,14 +154,14 @@ export function testDriver(opts: TestOptions): void {
     });
 
     it("raw support", async () => {
-        const value = new Uint8Array([
-            1,
-            2,
-            3,
-        ]);
+        const value = new Uint8Array([1, 2, 3]);
         await ctx.storage.setItemRaw("/data/raw.bin", value);
-        const rValue = await ctx.storage.getItemRaw("/data/raw.bin");
-        const rValueLen = rValue?.length || rValue?.byteLength;
+        const rValue: ArrayBuffer | Uint8Array | null =
+            await ctx.storage.getItemRaw<ArrayBuffer | Uint8Array>(
+                "/data/raw.bin",
+            );
+        const rValueLen: number | undefined =
+            rValue instanceof ArrayBuffer ? rValue.byteLength : rValue?.length;
         if (rValueLen !== value.length) {
             console.log(
                 "Invalid raw value length:",
@@ -185,7 +171,11 @@ export function testDriver(opts: TestOptions): void {
             );
         }
         expect(rValueLen).toBe(value.length);
-        expect(Buffer.from(rValue).toString("base64")).toBe(
+        const rValueBytes: Uint8Array =
+            rValue instanceof ArrayBuffer
+                ? new Uint8Array(rValue)
+                : (rValue ?? value);
+        expect(Buffer.from(rValueBytes).toString("base64")).toBe(
             Buffer.from(value).toString("base64"),
         );
     });
