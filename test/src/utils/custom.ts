@@ -10,16 +10,16 @@ type GetItemsWithoutItems = (
     commonOptions?: Parameters<GetItems>[1],
 ) => ReturnType<GetItems>;
 
-export type CustomTestContext = {
+type CustomTestContext = {
     storage: Storage;
     driver: Driver;
 };
 
-export type CustomTestOptions = {
+type CustomTestOptions = {
     driver: Driver | (() => Driver);
 };
 
-export function testDriverCustom(opts: CustomTestOptions): void {
+function testDriverCustom(opts: CustomTestOptions): void {
     const ctx = {} as CustomTestContext;
 
     beforeAll(() => {
@@ -32,8 +32,8 @@ export function testDriverCustom(opts: CustomTestOptions): void {
     });
 
     afterAll(async () => {
-        await ctx.driver.dispose?.();
-        await ctx.storage.dispose();
+        await (ctx.driver as Driver | undefined)?.dispose?.();
+        await (ctx.storage as Storage | undefined)?.dispose();
     });
 
     afterEach(async () => {
@@ -159,18 +159,26 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             // Call the driver directly since the Storage API always passes items.
             const getItems: GetItemsWithoutItems | undefined = ctx.driver
                 .getItems as GetItemsWithoutItems | undefined;
+
             const result: Array<{
                 key: string;
                 value: StorageValue;
             }> = (await getItems?.()) ?? [];
 
-            const sorted = result.toSorted((a, b) =>
-                a.key.localeCompare(b.key),
+            const sorted: Array<{
+                key: string;
+                value: StorageValue;
+            }> = result.toSorted(
+                (
+                    a: { key: string; value: StorageValue },
+                    b: { key: string; value: StorageValue },
+                ): number => a.key.localeCompare(b.key),
             );
 
             const allA = sorted.find(
                 (item: { key: string }): boolean => item.key === "all:a",
             );
+
             const allB = sorted.find(
                 (item: { key: string }): boolean => item.key === "all:b",
             );
@@ -247,11 +255,13 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             const depth0: string[] = await ctx.driver.getKeys("", {
                 maxDepth: 0,
             });
+
             const depth1: string[] = await ctx.driver.getKeys("", {
                 maxDepth: 1,
             });
 
             expect(depth0).toMatchObject(["depth0_0"]);
+
             expect(depth1.toSorted()).toMatchObject(
                 ["depth0_0", "depth0:depth1_0"].toSorted(),
             );
@@ -274,6 +284,7 @@ export function testDriverCustom(opts: CustomTestOptions): void {
             void ctx.driver.dispose?.();
 
             const keys: string[] = await ctx.driver.getKeys("", {});
+
             expect(keys.toSorted()).toMatchObject(
                 ["dispose:a", "dispose:b"].toSorted(),
             );
@@ -355,3 +366,6 @@ export function testDriverCustom(opts: CustomTestOptions): void {
         });
     });
 }
+
+export type { CustomTestContext, CustomTestOptions };
+export { testDriverCustom };

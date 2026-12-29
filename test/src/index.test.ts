@@ -81,6 +81,7 @@ class MockMMKV {
         remove: () => void;
     } {
         this.listeners.add(cb);
+
         return {
             remove: (): void => {
                 this.listeners.delete(cb);
